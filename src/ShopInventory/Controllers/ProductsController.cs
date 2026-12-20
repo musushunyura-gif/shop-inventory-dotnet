@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Data;
 using ShopInventory.Models;
+using ShopInventory.Services;
 
 namespace ShopInventory.Controllers
 {
@@ -14,23 +15,26 @@ namespace ShopInventory.Controllers
             _context = context;
         }
 
-        // READ: Перегляд списку
         public async Task<IActionResult> Index()
         {
-            return View(await _context.Products.ToListAsync());
+            var products = await _context.Products.ToListAsync();
+            return View(ProductSorter.SortByQuantity(products));
         }
 
-        // CREATE: Форма
         public IActionResult Create()
         {
             return View();
         }
 
-        // CREATE: Збереження
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> Create([Bind("Id,Name,Quantity,Price")] Product product)
+        public async Task<IActionResult> Create([Bind("Name,Quantity,Price")] Product product)
         {
+            if (!ProductValidator.IsValid(product))
+            {
+                ModelState.AddModelError("", "Кількість і ціна не можуть бути від'ємними.");
+            }
+
             if (ModelState.IsValid)
             {
                 _context.Add(product);
@@ -40,21 +44,27 @@ namespace ShopInventory.Controllers
             return View(product);
         }
 
-        // UPDATE: Форма
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
+
             var product = await _context.Products.FindAsync(id);
             if (product == null) return NotFound();
+
             return View(product);
         }
 
-        // UPDATE: Збереження
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, [Bind("Id,Name,Quantity,Price")] Product product)
         {
             if (id != product.Id) return NotFound();
+
+            if (!ProductValidator.IsValid(product))
+            {
+                ModelState.AddModelError("", "Кількість і ціна не можуть бути від'ємними.");
+                return View(product);
+            }
 
             if (ModelState.IsValid)
             {
@@ -66,33 +76,32 @@ namespace ShopInventory.Controllers
                 catch (DbUpdateConcurrencyException)
                 {
                     if (!ProductExists(product.Id)) return NotFound();
-                    else throw;
+                    throw;
                 }
                 return RedirectToAction(nameof(Index));
             }
             return View(product);
         }
 
-        // DELETE: Форма
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
+
             var product = await _context.Products.FirstOrDefaultAsync(m => m.Id == id);
             if (product == null) return NotFound();
+
             return View(product);
         }
 
-        // DELETE: Видалення
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
         {
             var product = await _context.Products.FindAsync(id);
-            if (product != null)
-            {
-                _context.Products.Remove(product);
-                await _context.SaveChangesAsync();
-            }
+            if (product == null) return NotFound();
+
+            _context.Products.Remove(product);
+            await _context.SaveChangesAsync();
             return RedirectToAction(nameof(Index));
         }
 
