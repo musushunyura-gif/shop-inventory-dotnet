@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
@@ -9,18 +10,36 @@ namespace ShopInventory.Services
     {
         private readonly IChatClient _chat;
         private readonly string _ai1Prompt;
+        private readonly ILogger<AiService> _logger;
 
-        public AiService(IChatClient chat)
+        public AiService(IChatClient chat, ILogger<AiService> logger)
         {
             _chat = chat;
+            _logger = logger;
             _ai1Prompt = File.ReadAllText(
                 Path.Combine(AppContext.BaseDirectory, "Prompts", "ai1-system.txt"));
         }
 
-        public async Task<string> AskAsync(string instructions, string userText)
+        public async Task<string> AskAsync(string instructions,
+            string userText, string feature = "ai")
         {
-            AIAgent agent = _chat.AsAIAgent(instructions: instructions);
+            var agent = new ChatClientAgent(_chat, new ChatClientAgentOptions
+            {
+                ChatOptions = new ChatOptions
+                {
+                    Instructions = instructions,
+                    MaxOutputTokens = 500
+                }
+            });
+
+            var timer = Stopwatch.StartNew();
             AgentResponse response = await agent.RunAsync(userText);
+            _logger.LogInformation(
+                "AI {Feature}: {Ms} ms, input {In} tokens, output {Out} tokens",
+                feature, timer.ElapsedMilliseconds,
+                response.Usage?.InputTokenCount ?? 0,
+                response.Usage?.OutputTokenCount ?? 0);
+
             return response.Text;
         }
 
@@ -34,12 +53,21 @@ namespace ShopInventory.Services
                     ChatOptions = new ChatOptions
                     {
                         Instructions = _ai1Prompt,
-                        Temperature = 0.2f
+                        Temperature = 0.2f,
+                        MaxOutputTokens = 500
                     }
                 });
 
+                string message = PromptData.Wrap("user_text", invoiceText);
+
+                var timer = Stopwatch.StartNew();
                 AgentResponse<InvoiceResult> response =
-                    await agent.RunAsync<InvoiceResult>(invoiceText);
+                    await agent.RunAsync<InvoiceResult>(message);
+                _logger.LogInformation(
+                    "AI {Feature}: {Ms} ms, input {In} tokens, output {Out} tokens",
+                    "ai-1", timer.ElapsedMilliseconds,
+                    response.Usage?.InputTokenCount ?? 0,
+                    response.Usage?.OutputTokenCount ?? 0);
 
                 InvoiceResult? result = response.Result;
 
@@ -50,17 +78,14 @@ namespace ShopInventory.Services
             }
             catch (HttpRequestException)
             {
-                // Ollama не запущена або модель не завантажена
                 return null;
             }
             catch (TaskCanceledException)
             {
-                // Модель не встигла відповісти (таймаут)
                 return null;
             }
             catch (JsonException)
             {
-                // Модель повернула невалідний JSON
                 return null;
             }
         }

@@ -7,10 +7,10 @@ namespace ShopInventory.Services
     {
         private readonly IEmbeddingGenerator<string, Embedding<float>> _gen;
 
-        public EmbeddingService(IConfiguration config)
+        public EmbeddingService(IConfiguration config, IHttpClientFactory factory)
         {
             _gen = new OllamaApiClient(
-                new Uri(config["Ollama:Endpoint"]!),
+                factory.CreateClient("ollama"),
                 config["Ollama:EmbeddingModel"]!);
         }
 

@@ -25,7 +25,7 @@ namespace ShopInventory.Services
         {
             string today = DateTime.Today.ToString("yyyy-MM-dd");
             Actions.Add($"get_today() -> {today}");
-            return today;
+            return PromptData.Wrap("tool_result", today);
         }
 
         [Description("Lists products with quantity less than min_quantity. Returns product id, name, quantity, price as JSON.")]
@@ -39,7 +39,8 @@ namespace ShopInventory.Services
                 .Select(p => new { p.Id, p.Name, p.Quantity, p.Price })
                 .ToListAsync();
 
-            return JsonSerializer.Serialize(products);
+            string json = JsonSerializer.Serialize(products);
+            return PromptData.Wrap("tool_result", json);
         }
 
         [Description("Updates the quantity of a product by product_id. Quantity must be non-negative.")]
@@ -50,11 +51,11 @@ namespace ShopInventory.Services
             Actions.Add($"update_quantity({productId}, {quantity})");
 
             if (quantity < 0)
-                return "Error: quantity must be non-negative.";
+                return PromptData.Wrap("tool_result", "Error: quantity must be non-negative.");
 
             var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == productId);
             if (product == null)
-                return "Error: product not found.";
+                return PromptData.Wrap("tool_result", "Error: product not found.");
 
             product.Quantity = quantity;
             await _context.SaveChangesAsync();
@@ -63,7 +64,7 @@ namespace ShopInventory.Services
             float[] vector = await _embeddings.CreateAsync(content);
             await _store.SaveAsync(product.Id, content, vector);
 
-            return $"Updated product {product.Id} ({product.Name}): quantity = {quantity}.";
+            return PromptData.Wrap("tool_result", $"Updated product {product.Id} ({product.Name}): quantity = {quantity}.");
         }
     }
 }
