@@ -9,10 +9,20 @@ namespace ShopInventory.Controllers
     public class ProductsController : Controller
     {
         private readonly AppDbContext _context;
+        private readonly EmbeddingService _embeddings;
+        private readonly VectorStore _vectorStore;
+        private readonly AiService _aiService;
 
-        public ProductsController(AppDbContext context)
+        public ProductsController(
+            AppDbContext context,
+            EmbeddingService embeddings,
+            VectorStore vectorStore,
+            AiService aiService)
         {
             _context = context;
+            _embeddings = embeddings;
+            _vectorStore = vectorStore;
+            _aiService = aiService;
         }
 
         // GET: Products
@@ -42,6 +52,11 @@ namespace ShopInventory.Controllers
             {
                 _context.Add(product);
                 await _context.SaveChangesAsync();
+
+                string content = BuildFragmentContent(product);
+                float[] vector = await _embeddings.CreateAsync(content);
+                await _vectorStore.SaveAsync(product.Id, content, vector);
+
                 return RedirectToAction(nameof(Index));
             }
             return View(product);
@@ -77,6 +92,10 @@ namespace ShopInventory.Controllers
                 {
                     _context.Update(product);
                     await _context.SaveChangesAsync();
+
+                    string content = BuildFragmentContent(product);
+                    float[] vector = await _embeddings.CreateAsync(content);
+                    await _vectorStore.SaveAsync(product.Id, content, vector);
                 }
                 catch (DbUpdateConcurrencyException)
                 {
@@ -109,6 +128,9 @@ namespace ShopInventory.Controllers
 
             _context.Products.Remove(product);
             await _context.SaveChangesAsync();
+
+            await _vectorStore.DeleteAsync(id);
+
             return RedirectToAction(nameof(Index));
         }
 
@@ -121,7 +143,7 @@ namespace ShopInventory.Controllers
         // POST: Products/ParseInvoice (AI-1)
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public async Task<IActionResult> ParseInvoice(string invoiceText, [FromServices] AiService ai)
+        public async Task<IActionResult> ParseInvoice(string invoiceText)
         {
             if (string.IsNullOrWhiteSpace(invoiceText))
             {
@@ -130,7 +152,7 @@ namespace ShopInventory.Controllers
                 return View("ImportInvoice");
             }
 
-            var result = await ai.ParseInvoiceAsync(invoiceText);
+            var result = await _aiService.ParseInvoiceAsync(invoiceText);
 
             if (result == null)
             {
@@ -155,9 +177,65 @@ namespace ShopInventory.Controllers
             {
                 _context.Products.AddRange(validProducts);
                 await _context.SaveChangesAsync();
+
+                foreach (var product in validProducts)
+                {
+                    string content = BuildFragmentContent(product);
+                    float[] vector = await _embeddings.CreateAsync(content);
+                    await _vectorStore.SaveAsync(product.Id, content, vector);
+                }
             }
 
             return RedirectToAction(nameof(Index));
+        }
+
+        // GET: Products/AskAi (AI-2)
+        public IActionResult AskAi()
+        {
+            return View();
+        }
+
+        // POST: Products/AskAi (AI-2)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> AskAi(string question)
+        {
+            ViewBag.Question = question;
+
+            if (string.IsNullOrWhiteSpace(question))
+            {
+                ViewBag.Error = "Введіть запитання.";
+                return View();
+            }
+
+            try
+            {
+                string systemPrompt = await System.IO.File.ReadAllTextAsync(
+                    Path.Combine(AppContext.BaseDirectory, "Prompts", "ai2-system.txt"));
+
+                float[] q = await _embeddings.CreateAsync(question);
+                List<string> found = await _vectorStore.SearchAsync(q);
+
+                string context = string.Join("\n",
+                    found.Select((text, i) => $"[{i + 1}] {text}"));
+                string message = $"CONTEXT:\n{context}\n\nQUESTION: {question}";
+
+                string answer = await _aiService.AskAsync(systemPrompt, message);
+
+                ViewBag.Found = found;
+                ViewBag.Answer = answer;
+            }
+            catch (Exception)
+            {
+                ViewBag.Error = "АІ-сервіс тимчасово недоступний, спробуйте пізніше.";
+            }
+
+            return View();
+        }
+
+        private static string BuildFragmentContent(Product product)
+        {
+            return $"Title: {product.Name}. Text: Кількість: {product.Quantity}, Ціна: {product.Price}";
         }
 
         private bool ProductExists(int id)
