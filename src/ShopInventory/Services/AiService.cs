@@ -1,5 +1,6 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
+using ShopInventory.Models;
 
 namespace ShopInventory.Services
 {
@@ -25,6 +26,24 @@ namespace ShopInventory.Services
         public Task<string> AskAi1Async(string userText)
         {
             return AskAsync(_ai1Prompt, userText);
+        }
+
+        public async Task<InvoiceResult> ParseInvoiceAsync(string invoiceText)
+        {
+            var agent = new ChatClientAgent(_chat, new ChatClientAgentOptions
+            {
+                Name = "InvoiceParser",
+                ChatOptions = new ChatOptions
+                {
+                    Instructions = _ai1Prompt,
+                    Temperature = 0.2f
+                }
+            });
+
+            AgentResponse<InvoiceResult> response =
+                await agent.RunAsync<InvoiceResult>(invoiceText);
+
+            return response.Result;
         }
     }
 }
