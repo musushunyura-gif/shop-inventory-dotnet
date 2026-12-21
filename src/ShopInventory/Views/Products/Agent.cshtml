@@ -1,0 +1,102 @@
+@{
+    ViewData["Title"] = "AI-3 Агент";
+}
+
+<h1>AI-3 Агент</h1>
+
+<div class="mb-3">
+    <label for="agentText" class="form-label">Запит до агента:</label>
+    <input id="agentText" class="form-control"
+           placeholder="Наприклад: Що дозамовити? Я отримав 20 пачок молока" />
+</div>
+
+<button id="runBtn" class="btn btn-primary">Виконати</button>
+<span id="loading" style="display:none; margin-left:10px;">Агент працює, зачекайте...</span>
+
+<div id="errorBox" class="alert alert-danger mt-3" style="display:none;"></div>
+
+<div id="resultBox" class="mt-3" style="display:none;">
+    <h4>Відповідь агента:</h4>
+    <div id="answer" class="alert alert-success"></div>
+    <h4>Виконані дії:</h4>
+    <ul id="actions"></ul>
+</div>
+
+<hr />
+<h2>Товари</h2>
+<div id="productsContainer">
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Назва</th>
+                <th>Кількість</th>
+                <th>Ціна</th>
+            </tr>
+        </thead>
+        <tbody>
+        @foreach (var item in (List<ShopInventory.Models.Product>)ViewBag.Products)
+        {
+            <tr>
+                <td>@item.Name</td>
+                <td>@item.Quantity</td>
+                <td>@item.Price</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>
+
+<a asp-action="Index" class="btn btn-secondary">Назад до товарів</a>
+
+@section Scripts {
+    <script>
+        document.getElementById('runBtn').addEventListener('click', async function () {
+            const text = document.getElementById('agentText').value.trim();
+            const errorBox = document.getElementById('errorBox');
+            const resultBox = document.getElementById('resultBox');
+            const loading = document.getElementById('loading');
+
+            errorBox.style.display = 'none';
+            resultBox.style.display = 'none';
+            loading.style.display = 'inline';
+
+            try {
+                const response = await fetch('/ai/agent', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: text })
+                });
+
+                if (!response.ok) {
+                    throw new Error('AI service is not available.');
+                }
+
+                const data = await response.json();
+
+                document.getElementById('answer').textContent = data.answer || '';
+                const actionsList = document.getElementById('actions');
+                actionsList.innerHTML = '';
+                (data.actions || []).forEach(a => {
+                    const li = document.createElement('li');
+                    li.textContent = a;
+                    actionsList.appendChild(li);
+                });
+                resultBox.style.display = 'block';
+
+                // Оновлюємо список товарів на сторінці
+                const productsHtml = await (await fetch('/Products/Index')).text();
+                const parser = new DOMParser();
+                const doc = parser.parseFromString(productsHtml, 'text/html');
+                const newTable = doc.querySelector('table');
+                if (newTable) {
+                    document.querySelector('#productsContainer table').replaceWith(newTable);
+                }
+            } catch (e) {
+                errorBox.textContent = 'AI service is not available.';
+                errorBox.style.display = 'block';
+            } finally {
+                loading.style.display = 'none';
+            }
+        });
+    </script>
+}

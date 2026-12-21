@@ -22,6 +22,11 @@ namespace ShopInventory.Services
 
         public async Task<AgentResult> RunAsync(string instructions, string userText)
         {
+            if (string.IsNullOrWhiteSpace(userText))
+            {
+                return new AgentResult("Будь ласка, введіть запит.", new List<string>());
+            }
+
             AIAgent agent = new ChatClientAgent(_chat,
                 instructions: instructions,
                 tools:

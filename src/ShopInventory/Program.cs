@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
 using ShopInventory.Data;
+using ShopInventory.Models;
 using ShopInventory.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -40,10 +41,35 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
 
-// Тимчасова перевірка агента (Крок 3)
-app.MapGet("/ai/agent-test", async (AgentService agent) =>
-    await agent.RunAsync("Answer in Ukrainian.",
-        "Які товари залишилося мало? (менше 5)"));
+app.MapPost("/ai/agent",
+    async (AgentRequest request, AgentService agent) =>
+    {
+        try
+        {
+            string promptPath = Path.Combine(AppContext.BaseDirectory,
+                "Prompts", "ai3-system.txt");
+
+            if (!File.Exists(promptPath))
+                return Results.Problem($"Prompt file not found: {promptPath}");
+
+            string instructions = await File.ReadAllTextAsync(promptPath);
+
+            var result = await agent.RunAsync(instructions, request.Text);
+            return Results.Ok(result);
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine("=== AI AGENT ERROR ===");
+            Console.WriteLine(ex.ToString());
+            Console.WriteLine("======================");
+
+            string message = ex.Message;
+            if (ex.InnerException != null)
+                message += " | " + ex.InnerException.Message;
+
+            return Results.Problem($"AI error: {message}");
+        }
+    });
 
 app.MapControllerRoute(
     name: "default",

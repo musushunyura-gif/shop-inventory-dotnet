@@ -233,6 +233,13 @@ namespace ShopInventory.Controllers
             return View();
         }
 
+        // GET: Products/Agent (AI-3)
+        public async Task<IActionResult> Agent()
+        {
+            ViewBag.Products = await _context.Products.ToListAsync();
+            return View();
+        }
+
         private static string BuildFragmentContent(Product product)
         {
             return $"Title: {product.Name}. Text: Кількість: {product.Quantity}, Ціна: {product.Price}";
