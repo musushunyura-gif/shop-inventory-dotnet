@@ -26,7 +26,8 @@ namespace ShopInventory.Services
                 instructions: instructions,
                 tools:
                 [
-                    AIFunctionFactory.Create(_tools.GetToday, "get_today")
+                    AIFunctionFactory.Create(_tools.GetToday, "get_today"),
+                    AIFunctionFactory.Create(_tools.ListLowStock, "list_low_stock")
                 ]);
 
             AgentResponse response = await agent.RunAsync(userText);

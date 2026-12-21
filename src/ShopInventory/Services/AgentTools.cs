@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Data;
 
@@ -25,6 +26,20 @@ namespace ShopInventory.Services
             string today = DateTime.Today.ToString("yyyy-MM-dd");
             Actions.Add($"get_today() -> {today}");
             return today;
+        }
+
+        [Description("Lists products with quantity less than min_quantity. Returns product id, name, quantity, price as JSON.")]
+        public async Task<string> ListLowStock(
+            [Description("Minimum quantity threshold (exclusive)")] int minQuantity)
+        {
+            Actions.Add($"list_low_stock({minQuantity})");
+
+            var products = await _context.Products
+                .Where(p => p.Quantity < minQuantity)
+                .Select(p => new { p.Id, p.Name, p.Quantity, p.Price })
+                .ToListAsync();
+
+            return JsonSerializer.Serialize(products);
         }
     }
 }

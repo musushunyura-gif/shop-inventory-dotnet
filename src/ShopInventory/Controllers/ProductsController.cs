@@ -214,15 +214,15 @@ namespace ShopInventory.Controllers
                     Path.Combine(AppContext.BaseDirectory, "Prompts", "ai2-system.txt"));
 
                 float[] q = await _embeddings.CreateAsync(question);
-                List<string> found = await _vectorStore.SearchAsync(q);
+                List<(int Id, string Content)> found = await _vectorStore.SearchAsync(q);
 
                 string context = string.Join("\n",
-                    found.Select((text, i) => $"[{i + 1}] {text}"));
+                    found.Select((item, i) => $"[{i + 1}] {item.Content}"));
                 string message = $"CONTEXT:\n{context}\n\nQUESTION: {question}";
 
                 string answer = await _aiService.AskAsync(systemPrompt, message);
 
-                ViewBag.Found = found;
+                ViewBag.Found = found.Select(f => f.Content).ToList();
                 ViewBag.Answer = answer;
             }
             catch (Exception)

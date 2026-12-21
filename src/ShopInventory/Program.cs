@@ -40,10 +40,10 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
 
-// Тимчасова перевірка агента (Крок 2)
+// Тимчасова перевірка агента (Крок 3)
 app.MapGet("/ai/agent-test", async (AgentService agent) =>
     await agent.RunAsync("Answer in Ukrainian.",
-        "What date is it today?"));
+        "Які товари залишилося мало? (менше 5)"));
 
 app.MapControllerRoute(
     name: "default",
