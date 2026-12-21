@@ -1,0 +1,29 @@
+@{
+    ViewData["Title"] = "Імпорт накладної (AI-1)";
+}
+
+<h1>Імпорт накладної (AI-1)</h1>
+
+@if (ViewBag.Error != null)
+{
+    <div class="alert alert-danger">@ViewBag.Error</div>
+}
+
+<form asp-action="ParseInvoice" method="post" id="invoiceForm">
+    @Html.AntiForgeryToken()
+    <div class="mb-3">
+        <label for="invoiceText" class="form-label">Текст накладної:</label>
+        <textarea id="invoiceText" name="invoiceText" class="form-control" rows="6">@ViewBag.InvoiceText</textarea>
+    </div>
+    <button type="submit" class="btn btn-primary" id="parseBtn">Розібрати накладну (AI)</button>
+    <span id="loading" style="display:none; margin-left:10px;">Модель думає, зачекайте...</span>
+</form>
+
+@section Scripts {
+    <script>
+        document.getElementById('invoiceForm').addEventListener('submit', function () {
+            document.getElementById('parseBtn').disabled = true;
+            document.getElementById('loading').style.display = 'inline';
+        });
+    </script>
+}

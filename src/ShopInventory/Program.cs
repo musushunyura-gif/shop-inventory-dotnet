@@ -36,8 +36,6 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
 
-app.MapGet("/ai/test", async (AiService ai, string? text) =>
-    await ai.ParseInvoiceAsync(text ?? "Накладна №12: Хліб 10 шт по 25 грн, Молоко 5 шт по 42 грн"));
 
 app.MapControllerRoute(
     name: "default",

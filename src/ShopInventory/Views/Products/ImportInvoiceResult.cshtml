@@ -1,0 +1,32 @@
+@model ShopInventory.Models.InvoiceResult
+@{
+    ViewData["Title"] = "Результат AI-1";
+}
+
+<h1>Результат розбору накладної</h1>
+<p>Перевірте та за потреби виправте дані перед збереженням:</p>
+
+<form asp-action="SaveImported" method="post">
+    @Html.AntiForgeryToken()
+    <table class="table">
+        <thead>
+            <tr>
+                <th>Назва</th>
+                <th>Кількість</th>
+                <th>Ціна</th>
+            </tr>
+        </thead>
+        <tbody>
+        @for (int i = 0; i < Model.Items.Count; i++)
+        {
+            <tr>
+                <td><input name="products[@i].Name" value="@Model.Items[i].Name" class="form-control" /></td>
+                <td><input name="products[@i].Quantity" type="number" min="0" value="@Model.Items[i].Quantity" class="form-control" /></td>
+                <td><input name="products[@i].Price" type="number" step="0.01" min="0" value="@Model.Items[i].Price" class="form-control" /></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+    <button type="submit" class="btn btn-success">Зберегти товари</button>
+    <a asp-action="Index" class="btn btn-secondary">Скасувати</a>
+</form>
