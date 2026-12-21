@@ -67,8 +67,23 @@
                     body: JSON.stringify({ text: text })
                 });
 
+                if (response.status === 429) {
+                    errorBox.textContent = 'Забагато запитів, спробуйте за хвилину.';
+                    errorBox.style.display = 'block';
+                    return;
+                }
+
+                if (response.status === 503) {
+                    errorBox.textContent = 'АІ-функція тимчасово недоступна, решта застосунку працює.';
+                    errorBox.style.display = 'block';
+                    return;
+                }
+
                 if (!response.ok) {
-                    throw new Error('AI service is not available.');
+                    const errText = await response.text();
+                    errorBox.textContent = errText || 'Помилка запиту.';
+                    errorBox.style.display = 'block';
+                    return;
                 }
 
                 const data = await response.json();
@@ -83,7 +98,6 @@
                 });
                 resultBox.style.display = 'block';
 
-                // Оновлюємо список товарів на сторінці
                 const productsHtml = await (await fetch('/Products/Index')).text();
                 const parser = new DOMParser();
                 const doc = parser.parseFromString(productsHtml, 'text/html');
@@ -92,7 +106,7 @@
                     document.querySelector('#productsContainer table').replaceWith(newTable);
                 }
             } catch (e) {
-                errorBox.textContent = 'AI service is not available.';
+                errorBox.textContent = 'АІ-функція тимчасово недоступна, решта застосунку працює.';
                 errorBox.style.display = 'block';
             } finally {
                 loading.style.display = 'none';

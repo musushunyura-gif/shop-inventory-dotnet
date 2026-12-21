@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using ShopInventory.Data;
 using ShopInventory.Models;
@@ -12,17 +13,20 @@ namespace ShopInventory.Controllers
         private readonly EmbeddingService _embeddings;
         private readonly VectorStore _vectorStore;
         private readonly AiService _aiService;
+        private readonly ILogger<ProductsController> _logger;
 
         public ProductsController(
             AppDbContext context,
             EmbeddingService embeddings,
             VectorStore vectorStore,
-            AiService aiService)
+            AiService aiService,
+            ILogger<ProductsController> logger)
         {
             _context = context;
             _embeddings = embeddings;
             _vectorStore = vectorStore;
             _aiService = aiService;
+            _logger = logger;
         }
 
         // GET: Products
@@ -143,6 +147,7 @@ namespace ShopInventory.Controllers
         // POST: Products/ParseInvoice (AI-1)
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("ai")]
         public async Task<IActionResult> ParseInvoice(string invoiceText)
         {
             if (string.IsNullOrWhiteSpace(invoiceText))
@@ -152,16 +157,33 @@ namespace ShopInventory.Controllers
                 return View("ImportInvoice");
             }
 
-            var result = await _aiService.ParseInvoiceAsync(invoiceText);
-
-            if (result == null)
+            if (invoiceText.Length > 4000)
             {
-                ViewBag.Error = "АІ-функція тимчасово недоступна, спробуйте пізніше.";
+                ViewBag.Error = "Текст накладної задовгий (максимум 4000 символів).";
                 ViewBag.InvoiceText = invoiceText;
                 return View("ImportInvoice");
             }
 
-            return View("ImportInvoiceResult", result);
+            try
+            {
+                var result = await _aiService.ParseInvoiceAsync(invoiceText);
+
+                if (result == null)
+                {
+                    ViewBag.Error = "АІ-функція тимчасово недоступна, решта застосунку працює.";
+                    ViewBag.InvoiceText = invoiceText;
+                    return View("ImportInvoice");
+                }
+
+                return View("ImportInvoiceResult", result);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "AI-1 failed");
+                ViewBag.Error = "АІ-функція тимчасово недоступна, решта застосунку працює.";
+                ViewBag.InvoiceText = invoiceText;
+                return View("ImportInvoice");
+            }
         }
 
         // POST: Products/SaveImported
@@ -198,6 +220,7 @@ namespace ShopInventory.Controllers
         // POST: Products/AskAi (AI-2)
         [HttpPost]
         [ValidateAntiForgeryToken]
+        [EnableRateLimiting("ai")]
         public async Task<IActionResult> AskAi(string question)
         {
             ViewBag.Question = question;
@@ -205,6 +228,12 @@ namespace ShopInventory.Controllers
             if (string.IsNullOrWhiteSpace(question))
             {
                 ViewBag.Error = "Введіть запитання.";
+                return View();
+            }
+
+            if (question.Length > 1000)
+            {
+                ViewBag.Error = "Запитання задовге (максимум 1000 символів).";
                 return View();
             }
 
@@ -218,16 +247,18 @@ namespace ShopInventory.Controllers
 
                 string context = string.Join("\n",
                     found.Select((item, i) => $"[{i + 1}] {item.Content}"));
-                string message = $"CONTEXT:\n{context}\n\nQUESTION: {question}";
+                string message = PromptData.Wrap("context", context) + "\n" +
+                                 PromptData.Wrap("question", question);
 
-                string answer = await _aiService.AskAsync(systemPrompt, message);
+                string answer = await _aiService.AskAsync(systemPrompt, message, "ai-2");
 
                 ViewBag.Found = found.Select(f => f.Content).ToList();
                 ViewBag.Answer = answer;
             }
-            catch (Exception)
+            catch (Exception ex)
             {
-                ViewBag.Error = "АІ-сервіс тимчасово недоступний, спробуйте пізніше.";
+                _logger.LogError(ex, "AI-2 failed");
+                ViewBag.Error = "АІ-функція тимчасово недоступна, решта застосунку працює.";
             }
 
             return View();
