@@ -1,0 +1,34 @@
+@{
+    ViewData["Title"] = "Запитання до AI-2 (RAG)";
+}
+
+<h1>Запитання до AI-2 (RAG)</h1>
+
+@if (ViewBag.Error != null)
+{
+    <div class="alert alert-danger">@ViewBag.Error</div>
+}
+
+<form asp-action="AskAi" method="post">
+    @Html.AntiForgeryToken()
+    <div class="mb-3">
+        <label for="question" class="form-label">Ваше запитання:</label>
+        <input id="question" name="question" class="form-control" value="@ViewBag.Question" />
+    </div>
+    <button type="submit" class="btn btn-primary">Запитати</button>
+</form>
+
+@if (ViewBag.Answer != null)
+{
+    <hr />
+    <h3>Відповідь AI-2:</h3>
+    <div class="alert alert-success">@ViewBag.Answer</div>
+
+    <h4>Знайдені записи (джерела):</h4>
+    <ol>
+        @foreach (var item in (List<string>)ViewBag.Found)
+        {
+            <li>@item</li>
+        }
+    </ol>
+}
