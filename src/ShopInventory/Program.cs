@@ -1,22 +1,30 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
+using OllamaSharp;
 using ShopInventory.Data;
 using ShopInventory.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Додаємо MVC
 builder.Services.AddControllersWithViews();
 
-// Підключення SQLite через Entity Framework Core
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
-// Реєстрація AI-сервісу (заглушка з Дня 2)
-builder.Services.AddScoped<IAiService, AiService>();
+builder.Services.AddSingleton<IChatClient>(_ =>
+{
+    var http = new HttpClient
+    {
+        BaseAddress = new Uri(builder.Configuration["Ollama:Endpoint"]!),
+        Timeout = TimeSpan.FromMinutes(3)
+    };
+    return new OllamaApiClient(http, builder.Configuration["Ollama:ChatModel"]!);
+});
+
+builder.Services.AddSingleton<AiService>();
 
 var app = builder.Build();
 
-// Налаштування HTTP pipeline
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
@@ -25,12 +33,14 @@ if (!app.Environment.IsDevelopment())
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
-
 app.UseRouting();
-
 app.UseAuthorization();
 
-// Головний маршрут одразу на список товарів
+// Тимчасова адреса для перевірки (Крок 4), потім видалимо
+app.MapGet("/ai/test", async (AiService ai) =>
+    await ai.AskAsync("You are a helpful assistant.",
+        "Say hello in one short sentence."));
+
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Products}/{action=Index}/{id?}");

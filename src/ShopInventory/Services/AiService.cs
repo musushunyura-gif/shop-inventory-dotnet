@@ -1,21 +1,22 @@
+using Microsoft.Agents.AI;
+using Microsoft.Extensions.AI;
+
 namespace ShopInventory.Services
 {
-    public interface IAiService
+    public class AiService
     {
-        Task<string> ParseInvoiceAsync(string invoiceText);
-        Task<string> AskQuestionAsync(string question);
-        Task<string> GenerateOrderAsync();
-    }
+        private readonly IChatClient _chat;
 
-    public class AiService : IAiService
-    {
-        public Task<string> ParseInvoiceAsync(string invoiceText)
-            => Task.FromResult("AI-1: Товари з накладної розпізнано (заглушка)");
+        public AiService(IChatClient chat)
+        {
+            _chat = chat;
+        }
 
-        public Task<string> AskQuestionAsync(string question)
-            => Task.FromResult("AI-2: Відповідь на запитання (заглушка)");
-
-        public Task<string> GenerateOrderAsync()
-            => Task.FromResult("AI-3: Замовлення створено (заглушка)");
+        public async Task<string> AskAsync(string instructions, string userText)
+        {
+            AIAgent agent = _chat.AsAIAgent(instructions: instructions);
+            AgentResponse response = await agent.RunAsync(userText);
+            return response.Text;
+        }
     }
 }
