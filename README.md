@@ -32,3 +32,9 @@ Will be added later.
 
 ```bash
 ollama pull qwen3:4b-instruct
+## AI-2 (RAG, PostgreSQL + pgvector)
+Запуск бази даних (контейнер `ragdb-shop`):
+```bash
+docker run -d --name ragdb-shop -e POSTGRES_PASSWORD=postgres -p 5433:5432 pgvector/pgvector:pg17
+docker exec ragdb-shop psql -U postgres -c "CREATE EXTENSION IF NOT EXISTS vector;"
+docker exec ragdb-shop psql -U postgres -c "CREATE TABLE record_embeddings (record_id int PRIMARY KEY, content text NOT NULL, embedding vector(768) NOT NULL);"

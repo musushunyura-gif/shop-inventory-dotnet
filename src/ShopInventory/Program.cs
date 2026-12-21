@@ -22,6 +22,8 @@ builder.Services.AddSingleton<IChatClient>(_ =>
 });
 
 builder.Services.AddSingleton<AiService>();
+builder.Services.AddSingleton<EmbeddingService>();
+builder.Services.AddSingleton<VectorStore>();
 
 var app = builder.Build();
 
@@ -35,7 +37,6 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
-
 
 app.MapControllerRoute(
     name: "default",
