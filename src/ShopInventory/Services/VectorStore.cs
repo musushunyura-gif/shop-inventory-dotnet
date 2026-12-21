@@ -36,17 +36,17 @@ namespace ShopInventory.Services
             await cmd.ExecuteNonQueryAsync();
         }
 
-        public async Task<List<string>> SearchAsync(float[] question, int k = 3)
+        public async Task<List<(int Id, string Content)>> SearchAsync(float[] question, int k = 3)
         {
             await using var cmd = _db.CreateCommand(
-                "SELECT content FROM record_embeddings " +
+                "SELECT record_id, content FROM record_embeddings " +
                 "ORDER BY embedding <=> $1 LIMIT $2;");
             cmd.Parameters.AddWithValue(new Vector(question));
             cmd.Parameters.AddWithValue(k);
-            var results = new List<string>();
+            var results = new List<(int Id, string Content)>();
             await using var reader = await cmd.ExecuteReaderAsync();
             while (await reader.ReadAsync())
-                results.Add(reader.GetString(0));
+                results.Add((reader.GetInt32(0), reader.GetString(1)));
             return results;
         }
     }
