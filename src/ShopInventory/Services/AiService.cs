@@ -1,21 +1,81 @@
+using System.Text.Json;
+using Microsoft.Agents.AI;
+using Microsoft.Extensions.AI;
+using ShopInventory.Models;
+
 namespace ShopInventory.Services
 {
-    public interface IAiService
+    public class AiService
     {
-        Task<string> ParseInvoiceAsync(string invoiceText);
-        Task<string> AskQuestionAsync(string question);
-        Task<string> GenerateOrderAsync();
-    }
+        private readonly IChatClient _chat;
+        private readonly string _ai1Prompt;
 
-    public class AiService : IAiService
-    {
-        public Task<string> ParseInvoiceAsync(string invoiceText)
-            => Task.FromResult("AI-1: Товари з накладної розпізнано (заглушка)");
+        public AiService(IChatClient chat)
+        {
+            _chat = chat;
+            _ai1Prompt = File.ReadAllText(
+                Path.Combine(AppContext.BaseDirectory, "Prompts", "ai1-system.txt"));
+        }
 
-        public Task<string> AskQuestionAsync(string question)
-            => Task.FromResult("AI-2: Відповідь на запитання (заглушка)");
+        public async Task<string> AskAsync(string instructions, string userText)
+        {
+            AIAgent agent = _chat.AsAIAgent(instructions: instructions);
+            AgentResponse response = await agent.RunAsync(userText);
+            return response.Text;
+        }
 
-        public Task<string> GenerateOrderAsync()
-            => Task.FromResult("AI-3: Замовлення створено (заглушка)");
+        public async Task<InvoiceResult?> ParseInvoiceAsync(string invoiceText)
+        {
+            try
+            {
+                var agent = new ChatClientAgent(_chat, new ChatClientAgentOptions
+                {
+                    Name = "InvoiceParser",
+                    ChatOptions = new ChatOptions
+                    {
+                        Instructions = _ai1Prompt,
+                        Temperature = 0.2f
+                    }
+                });
+
+                AgentResponse<InvoiceResult> response =
+                    await agent.RunAsync<InvoiceResult>(invoiceText);
+
+                InvoiceResult? result = response.Result;
+
+                if (!IsValidResult(result))
+                    return null;
+
+                return result;
+            }
+            catch (HttpRequestException)
+            {
+                // Ollama не запущена або модель не завантажена
+                return null;
+            }
+            catch (TaskCanceledException)
+            {
+                // Модель не встигла відповісти (таймаут)
+                return null;
+            }
+            catch (JsonException)
+            {
+                // Модель повернула невалідний JSON
+                return null;
+            }
+        }
+
+        private static bool IsValidResult(InvoiceResult? result)
+        {
+            if (result == null || result.Items == null) return false;
+
+            foreach (var item in result.Items)
+            {
+                if (string.IsNullOrWhiteSpace(item.Name)) return false;
+                if (item.Quantity < 0) return false;
+                if (item.Price < 0) return false;
+            }
+            return true;
+        }
     }
 }

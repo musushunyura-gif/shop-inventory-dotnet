@@ -15,17 +15,20 @@ namespace ShopInventory.Controllers
             _context = context;
         }
 
+        // GET: Products
         public async Task<IActionResult> Index()
         {
             var products = await _context.Products.ToListAsync();
             return View(ProductSorter.SortByQuantity(products));
         }
 
+        // GET: Products/Create
         public IActionResult Create()
         {
             return View();
         }
 
+        // POST: Products/Create
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create([Bind("Name,Quantity,Price")] Product product)
@@ -44,6 +47,7 @@ namespace ShopInventory.Controllers
             return View(product);
         }
 
+        // GET: Products/Edit/5
         public async Task<IActionResult> Edit(int? id)
         {
             if (id == null) return NotFound();
@@ -54,6 +58,7 @@ namespace ShopInventory.Controllers
             return View(product);
         }
 
+        // POST: Products/Edit/5
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(int id, [Bind("Id,Name,Quantity,Price")] Product product)
@@ -83,6 +88,7 @@ namespace ShopInventory.Controllers
             return View(product);
         }
 
+        // GET: Products/Delete/5
         public async Task<IActionResult> Delete(int? id)
         {
             if (id == null) return NotFound();
@@ -93,6 +99,7 @@ namespace ShopInventory.Controllers
             return View(product);
         }
 
+        // POST: Products/Delete/5
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> DeleteConfirmed(int id)
@@ -102,6 +109,54 @@ namespace ShopInventory.Controllers
 
             _context.Products.Remove(product);
             await _context.SaveChangesAsync();
+            return RedirectToAction(nameof(Index));
+        }
+
+        // GET: Products/ImportInvoice (AI-1)
+        public IActionResult ImportInvoice()
+        {
+            return View();
+        }
+
+        // POST: Products/ParseInvoice (AI-1)
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ParseInvoice(string invoiceText, [FromServices] AiService ai)
+        {
+            if (string.IsNullOrWhiteSpace(invoiceText))
+            {
+                ViewBag.Error = "Введіть текст накладної.";
+                ViewBag.InvoiceText = invoiceText;
+                return View("ImportInvoice");
+            }
+
+            var result = await ai.ParseInvoiceAsync(invoiceText);
+
+            if (result == null)
+            {
+                ViewBag.Error = "АІ-функція тимчасово недоступна, спробуйте пізніше.";
+                ViewBag.InvoiceText = invoiceText;
+                return View("ImportInvoice");
+            }
+
+            return View("ImportInvoiceResult", result);
+        }
+
+        // POST: Products/SaveImported
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> SaveImported(List<Product> products)
+        {
+            var validProducts = products
+                .Where(p => ProductValidator.IsValid(p) && !string.IsNullOrWhiteSpace(p.Name))
+                .ToList();
+
+            if (validProducts.Count > 0)
+            {
+                _context.Products.AddRange(validProducts);
+                await _context.SaveChangesAsync();
+            }
+
             return RedirectToAction(nameof(Index));
         }
 

@@ -26,3 +26,9 @@
 ## How to run
 
 Will be added later.
+## AI-1 (Ollama)
+
+Для запуску AI-1 (розбір тексту накладної) потрібно встановити Ollama та завантажити модель:
+
+```bash
+ollama pull qwen3:4b-instruct
