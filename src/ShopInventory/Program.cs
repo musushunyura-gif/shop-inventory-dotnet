@@ -36,10 +36,9 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
 
-// Тимчасова адреса для перевірки (Крок 4), потім видалимо
-app.MapGet("/ai/test", async (AiService ai) =>
-    await ai.AskAsync("You are a helpful assistant.",
-        "Say hello in one short sentence."));
+
+app.MapGet("/ai/test", async (AiService ai, string? text) =>
+    await ai.AskAi1Async(text ?? "Накладна №12: Хліб 10 шт по 25 грн, Молоко 5 шт по 42 грн"));
 
 app.MapControllerRoute(
     name: "default",
