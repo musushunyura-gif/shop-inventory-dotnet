@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using ShopInventory.Models;
@@ -23,27 +24,58 @@ namespace ShopInventory.Services
             return response.Text;
         }
 
-        public Task<string> AskAi1Async(string userText)
+        public async Task<InvoiceResult?> ParseInvoiceAsync(string invoiceText)
         {
-            return AskAsync(_ai1Prompt, userText);
+            try
+            {
+                var agent = new ChatClientAgent(_chat, new ChatClientAgentOptions
+                {
+                    Name = "InvoiceParser",
+                    ChatOptions = new ChatOptions
+                    {
+                        Instructions = _ai1Prompt,
+                        Temperature = 0.2f
+                    }
+                });
+
+                AgentResponse<InvoiceResult> response =
+                    await agent.RunAsync<InvoiceResult>(invoiceText);
+
+                InvoiceResult? result = response.Result;
+
+                if (!IsValidResult(result))
+                    return null;
+
+                return result;
+            }
+            catch (HttpRequestException)
+            {
+                // Ollama не запущена або модель не завантажена
+                return null;
+            }
+            catch (TaskCanceledException)
+            {
+                // Модель не встигла відповісти (таймаут)
+                return null;
+            }
+            catch (JsonException)
+            {
+                // Модель повернула невалідний JSON
+                return null;
+            }
         }
 
-        public async Task<InvoiceResult> ParseInvoiceAsync(string invoiceText)
+        private static bool IsValidResult(InvoiceResult? result)
         {
-            var agent = new ChatClientAgent(_chat, new ChatClientAgentOptions
+            if (result == null || result.Items == null) return false;
+
+            foreach (var item in result.Items)
             {
-                Name = "InvoiceParser",
-                ChatOptions = new ChatOptions
-                {
-                    Instructions = _ai1Prompt,
-                    Temperature = 0.2f
-                }
-            });
-
-            AgentResponse<InvoiceResult> response =
-                await agent.RunAsync<InvoiceResult>(invoiceText);
-
-            return response.Result;
+                if (string.IsNullOrWhiteSpace(item.Name)) return false;
+                if (item.Quantity < 0) return false;
+                if (item.Price < 0) return false;
+            }
+            return true;
         }
     }
 }
