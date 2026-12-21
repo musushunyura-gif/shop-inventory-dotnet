@@ -38,31 +38,6 @@ app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
 
-// Тимчасова перевірка довжини вектора (Крок 4)
-app.MapGet("/ai/embed-test", async (EmbeddingService emb) =>
-    (await emb.CreateAsync("тест")).Length);
-
-// Переіндексація всіх записів (Крок 5)
-app.MapGet("/ai/reindex", async (AppDbContext db, EmbeddingService emb, VectorStore store) =>
-{
-    var products = await db.Products.ToListAsync();
-    foreach (var product in products)
-    {
-        string content = $"Title: {product.Name}. Text: Кількість: {product.Quantity}, Ціна: {product.Price}";
-        float[] vector = await emb.CreateAsync(content);
-        await store.SaveAsync(product.Id, content, vector);
-    }
-    return Results.Ok($"Проіндексовано записів: {products.Count}");
-});
-
-// Тимчасова перевірка пошуку (Крок 6)
-app.MapGet("/ai/search-test", async (string q, EmbeddingService emb, VectorStore store) =>
-{
-    float[] vector = await emb.CreateAsync(q);
-    var found = await store.SearchAsync(vector);
-    return Results.Ok(found);
-});
-
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Products}/{action=Index}/{id?}");
