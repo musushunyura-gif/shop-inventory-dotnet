@@ -27,7 +27,8 @@ namespace ShopInventory.Services
                 tools:
                 [
                     AIFunctionFactory.Create(_tools.GetToday, "get_today"),
-                    AIFunctionFactory.Create(_tools.ListLowStock, "list_low_stock")
+                    AIFunctionFactory.Create(_tools.ListLowStock, "list_low_stock"),
+                    AIFunctionFactory.Create(_tools.UpdateQuantity, "update_quantity")
                 ]);
 
             AgentResponse response = await agent.RunAsync(userText);

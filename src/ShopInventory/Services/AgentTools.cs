@@ -41,5 +41,29 @@ namespace ShopInventory.Services
 
             return JsonSerializer.Serialize(products);
         }
+
+        [Description("Updates the quantity of a product by product_id. Quantity must be non-negative.")]
+        public async Task<string> UpdateQuantity(
+            [Description("Product identifier (id)")] int productId,
+            [Description("New non-negative quantity")] int quantity)
+        {
+            Actions.Add($"update_quantity({productId}, {quantity})");
+
+            if (quantity < 0)
+                return "Error: quantity must be non-negative.";
+
+            var product = await _context.Products.FirstOrDefaultAsync(p => p.Id == productId);
+            if (product == null)
+                return "Error: product not found.";
+
+            product.Quantity = quantity;
+            await _context.SaveChangesAsync();
+
+            string content = $"Title: {product.Name}. Text: Кількість: {product.Quantity}, Ціна: {product.Price}";
+            float[] vector = await _embeddings.CreateAsync(content);
+            await _store.SaveAsync(product.Id, content, vector);
+
+            return $"Updated product {product.Id} ({product.Name}): quantity = {quantity}.";
+        }
     }
 }
