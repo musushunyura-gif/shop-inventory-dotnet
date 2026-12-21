@@ -24,6 +24,8 @@ builder.Services.AddSingleton<IChatClient>(_ =>
 builder.Services.AddSingleton<AiService>();
 builder.Services.AddSingleton<EmbeddingService>();
 builder.Services.AddSingleton<VectorStore>();
+builder.Services.AddScoped<AgentTools>();
+builder.Services.AddScoped<AgentService>();
 
 var app = builder.Build();
 
@@ -37,6 +39,11 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 app.UseRouting();
 app.UseAuthorization();
+
+// Тимчасова перевірка агента (Крок 2)
+app.MapGet("/ai/agent-test", async (AgentService agent) =>
+    await agent.RunAsync("Answer in Ukrainian.",
+        "What date is it today?"));
 
 app.MapControllerRoute(
     name: "default",
